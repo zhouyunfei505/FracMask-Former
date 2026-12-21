@@ -8,7 +8,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from datasets.medical_hsi import CLASS_NAMES, FOLDS, MedicalHSI, audit_splits, loader, manifest
+from datasets.medical_hsi import CLASS_NAMES, MedicalHSI, audit_splits, loader, manifest
 from models import build_fracmask_former
 from utils.checkpoints import load_model
 from utils.metrics import SegmentationMetrics, classification_metrics, segmentation_metrics
@@ -39,7 +39,6 @@ def classification_result(probability, target, name):
     return {
         "sample": name, "target": CLASS_NAMES[target], "prediction": CLASS_NAMES[prediction],
         "probabilities": dict(zip(CLASS_NAMES, map(float, probability))),
-        "confidence": float(probability[prediction]),
     }
 
 
@@ -58,8 +57,7 @@ def evaluate(model, dataset, batches, device, per_sample=False):
             for prediction, target, name in zip(predictions, labels.numpy(), names):
                 meter.update(prediction, target)
                 if per_sample:
-                    rows.append({"sample": name, "foreground_pixels": int(np.count_nonzero(target)),
-                                 **segmentation_metrics(prediction, target)})
+                    rows.append({"sample": name, **segmentation_metrics(prediction, target)})
         else:
             probability = logits.softmax(dim=1).cpu().numpy()
             probabilities.append(probability)
@@ -90,7 +88,7 @@ def evaluation_manifests(args, dataset):
 
 
 def test_main(dataset):
-    parser = argparse.ArgumentParser(description=f"Evaluate FracMask-Former on {dataset} fold {FOLDS[dataset]}")
+    parser = argparse.ArgumentParser(description=f"Evaluate FracMask-Former on the {dataset} test manifest")
     data_arguments(parser, allow_test_only=True)
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--batch-size", type=int, default=32 if dataset == "MHCS" else 16)

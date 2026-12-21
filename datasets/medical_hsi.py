@@ -9,13 +9,17 @@ from PIL import Image
 from scipy.io import loadmat
 from torch.utils.data import DataLoader, Dataset
 
-FOLDS = {"MHCS": 2, "MHCC": 5}
+DATASETS = ("MHCS", "MHCC")
 CLASS_NAMES = ("non-tumor", "tumor")
 CLASS_FOLDERS = {"N_256": 0, "P_256": 1}
 
 
+def manifest_path(root, split):
+    return Path(root) / f"fold_{split}.txt"
+
+
 def manifest(root, dataset, split, file=None):
-    path = Path(file) if file is not None else Path(root) / f"fold{FOLDS[dataset]}_{split}.txt"
+    path = Path(file) if file is not None else manifest_path(root, split)
     samples = [line.strip() for line in path.read_text().splitlines() if line.strip()]
     if not samples:
         raise ValueError(f"Empty manifest: {path}")

@@ -9,7 +9,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from datasets.medical_hsi import FOLDS, MedicalHSI, audit_splits, loader, manifest
+from datasets.medical_hsi import DATASETS, MedicalHSI, audit_splits, loader, manifest
 from models import build_fracmask_former
 from utils.checkpoints import load_model, transfer_fsse
 from utils.evaluate import data_arguments, evaluate, json_ready
@@ -67,7 +67,7 @@ def train_main(dataset=None):
     parser = argparse.ArgumentParser(description="Pretrain or fine-tune FracMask-Former")
     data_arguments(parser)
     if pretraining:
-        parser.add_argument("--dataset", choices=FOLDS, required=True)
+        parser.add_argument("--dataset", choices=DATASETS, required=True)
         parser.add_argument("--exclude-test-overlap", action="store_true")
     else:
         parser.add_argument("--pretrained", type=Path)

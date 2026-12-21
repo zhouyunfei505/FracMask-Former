@@ -5,7 +5,7 @@ import numpy as np
 from PIL import Image
 from scipy.io import savemat
 
-from datasets.medical_hsi import CLASS_FOLDERS, FOLDS, sample_paths
+from datasets.medical_hsi import CLASS_FOLDERS, DATASETS, manifest_path, sample_paths
 
 
 def synthetic_patch(label, testing):
@@ -24,7 +24,7 @@ def synthetic_patch(label, testing):
 
 def main():
     parser = argparse.ArgumentParser(description="Generate synthetic data for a FracMask-Former demo")
-    parser.add_argument("--dataset", choices=FOLDS, required=True)
+    parser.add_argument("--dataset", choices=DATASETS, required=True)
     parser.add_argument("--root", type=Path, required=True)
     args = parser.parse_args()
     if args.root.exists() and (not args.root.is_dir() or any(args.root.iterdir())):
@@ -45,7 +45,7 @@ def main():
                 label_path.parent.mkdir(exist_ok=True)
                 Image.fromarray(mask).save(label_path)
             names.append(name)
-        (args.root / f"fold{FOLDS[args.dataset]}_{split}.txt").write_text("\n".join(names) + "\n")
+        manifest_path(args.root, split).write_text("\n".join(names) + "\n")
 
 
 if __name__ == "__main__":

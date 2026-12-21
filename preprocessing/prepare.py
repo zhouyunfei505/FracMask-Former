@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image
 from scipy.io import loadmat, savemat
 
-from datasets.medical_hsi import FOLDS, MedicalHSI, audit_splits, manifest, read_cube, sample_paths
+from datasets.medical_hsi import DATASETS, MedicalHSI, audit_splits, manifest, read_cube, sample_paths
 
 
 def image_digest(path):
@@ -85,7 +85,7 @@ def main():
     parser = argparse.ArgumentParser(description="Prepare and audit the MHCS and MHCC patch layouts")
     commands = parser.add_subparsers(dest="command", required=True)
     verify = commands.add_parser("audit")
-    verify.add_argument("--dataset", choices=FOLDS, required=True)
+    verify.add_argument("--dataset", choices=DATASETS, required=True)
     verify.add_argument("--root", type=Path, required=True)
     verify.add_argument("--train-manifest", type=Path)
     verify.add_argument("--test-manifest", type=Path)

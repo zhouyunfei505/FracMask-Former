@@ -61,6 +61,7 @@ fold*_validation.txt
 *.h5
 *.hdf5
 *.png
+!/assets/FracMask_Former.png
 *.tif
 *.tiff
 *.jpg

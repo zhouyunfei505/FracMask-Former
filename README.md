@@ -4,29 +4,37 @@ FracMask-Former is a two-stage framework for medical hyperspectral segmentation 
 
 Fine-tuning transfers the FSSE and adds Fractional-domain Representation Enhancement Blocks (FREBs) with Learnable-order Multi-head Fractional Self-Attention (LMFSA). The MHCS segmentation decoder uses a Skip Refinement Block (SRB) on each of its three skip connections. The MHCC model predicts an image-level class.
 
+![FracMask-Former architecture](assets/FracMask_Former.png)
+
 ## Installation
 
 Use Python 3.10. Install the PyTorch build for your CPU or CUDA environment and run `python -m pip install -r requirements.txt` from the repository root. The CUDA workflow was verified with PyTorch 2.9.0 and CUDA 13.0. [PyTorch installation guide](https://pytorch.org/get-started/locally/)
 
+## Datasets
+
+The paper evaluates six datasets. This repository implements data loading, training, and evaluation for MHCS and MHCC. The tables link to the original collections and publications.
+
+### Segmentation
+
+| Dataset | Task | Data access | Reference |
+| --- | --- | --- | --- |
+| MHCS (Microscopic Hyperspectral Choledoch Segmentation) | Segmentation | [Kaggle collection](https://www.kaggle.com/datasets/ethelzq/multidimensional-choledoch-database) · [Full ECNU database (registration and approval required)](https://bio-hsi.ecnu.edu.cn/) | [Zhang et al., *IEEE Access*, 2019](https://doi.org/10.1109/ACCESS.2019.2947470) |
+| HP (Human Placenta) | Segmentation | [Zenodo dataset](https://zenodo.org/records/8045940) | [Puustinen et al., *Data in Brief*, 2023](https://doi.org/10.1016/j.dib.2023.109526) |
+| HMI-LUSC (LUST) | Segmentation | [Figshare dataset](https://doi.org/10.6084/m9.figshare.30188080.v1) | [Yan et al., *Scientific Data*, 2026](https://doi.org/10.1038/s41597-026-06766-7) |
+
+### Classification
+
+| Dataset | Task | Data access | Reference |
+| --- | --- | --- | --- |
+| MHCC (Microscopic Hyperspectral Choledoch Classification) | Classification | [Kaggle collection](https://www.kaggle.com/datasets/ethelzq/multidimensional-choledoch-database) · [Full ECNU database (registration and approval required)](https://bio-hsi.ecnu.edu.cn/) | [Zhang et al., *IEEE Access*, 2019](https://doi.org/10.1109/ACCESS.2019.2947470) |
+| PLGC (Precancerous Lesions of Gastric Cancer) | Classification | Request access from the original paper's corresponding author. | [Zhang et al., *Journal of Biophotonics*, 2022](https://doi.org/10.1002/jbio.202200163) |
+| HistologyHSI-GB | Classification | [The Cancer Imaging Archive](https://www.cancerimagingarchive.net/collection/histologyhsi-gb/) · [Dataset DOI](https://doi.org/10.7937/Z1K6-VD17) | [Ortega et al., *Scientific Data*, 2024](https://doi.org/10.1038/s41597-024-03510-x) |
+
 ## Data preparation
 
-Obtain authorized processed cubes, masks, and manifests. The code supports Microscopic Hyperspectral Choledoch Segmentation (MHCS) and Microscopic Hyperspectral Choledoch Classification (MHCC). [Source collection](https://www.kaggle.com/datasets/ethelzq/multidimensional-choledoch-database)
+MHCS needs hyperspectral cubes, paired binary segmentation masks, and train/test sample lists. MHCC needs hyperspectral cubes, class labels, and train/test sample lists. Store cubes as `256 × 256 × 60` (HWC) MAT arrays under the key `data`.
 
-```text
-data/
-  MHCS/
-    image_256/<patch-id>.mat
-    label_1/<patch-id>.png
-    fold2_train.txt
-    fold2_test.txt
-  MHCC/
-    N_256/<patch-id>.mat
-    P_256/<patch-id>.mat
-    fold5_train.txt
-    fold5_test.txt
-```
-
-Cubes use the MAT key `data` and shape `256 × 256 × 60` (HWC). MHCS masks are binary PNGs with values 0 and 1. Manifest entries omit extensions. Prefix MHCC IDs with `N_256/` for non-tumor or `P_256/` for tumor. Use `--train-manifest` and `--test-manifest` to supply custom files.
+Set `--root` to the prepared dataset directory and use `fold_train.txt` and `fold_test.txt`. Keep existing sample assignments and pass manifests with other names via `--train-manifest` and `--test-manifest`. Use one sample ID per line, without a file extension. MHCC manifest entries include the class directory. The loader specifies the expected relative paths. [Dataset loader](datasets/medical_hsi.py)
 
 ```bash
 export MHCS_ROOT=./data/MHCS
@@ -66,11 +74,11 @@ python pretrain.py --dataset MHCC --root "$MHCC_ROOT" \
 
 ## Fine-tuning and testing
 
-Supply the appropriate pretrained file or a checkpoint from your own pretraining run. The default settings are in [`configs/experiments.json`](configs/experiments.json). Each epoch saves `last.pth`. Use `--validation-manifest` to select `best.pth` by validation DSC for MHCS or validation OA for MHCC.
+Supply the appropriate pretrained file or a checkpoint from your own pretraining run. Both tasks fine-tune for 200 epochs by default. Each epoch saves `last.pth`. Use `--validation-manifest` to select `best.pth` by validation DSC for MHCS or validation OA for MHCC. [Experiment settings](configs/experiments.json)
 
 ### MHCS segmentation
 
-The implementation uses cross-entropy and foreground Dice for MHCS. The manuscript describes class-averaged Dice.
+The implementation uses cross-entropy and foreground Dice for MHCS. The manuscript describes class-averaged Dice. Evaluation reports DSC, IoU, and HD95.
 
 ```bash
 python train_segmentation.py --root "$MHCS_ROOT" \
@@ -80,6 +88,8 @@ python test_segmentation.py --root "$MHCS_ROOT" \
 ```
 
 ### MHCC classification
+
+Evaluation reports overall accuracy (OA), average per-class accuracy (AA), and Cohen's kappa (Kappa).
 
 ```bash
 python train_classification.py --root "$MHCC_ROOT" \
@@ -118,8 +128,9 @@ python pretrain.py --dataset MHCC --root "$D/data" --output "$D/pretrain" \
 python train_classification.py --root "$D/data" --pretrained "$D/pretrain/last.pth" \
   --output "$D/finetune" --epochs 1 --batch-size 1 --workers 0 --warmup-epochs 1
 python test_classification.py --root "$D/data" --checkpoint "$D/finetune/last.pth" --workers 0
+mapfile -t DEMO_SAMPLES < "$D/data/fold_test.txt"
 python -m demos.predict --dataset MHCC --root "$D/data" \
-  --checkpoint "$D/finetune/last.pth" --sample N_256/test_0 P_256/test_1 --output "$D/predictions"
+  --checkpoint "$D/finetune/last.pth" --sample "${DEMO_SAMPLES[@]}" --output "$D/predictions"
 ```
 
 The prediction directory contains the reference classes, predictions, and class probabilities in `results.json`.

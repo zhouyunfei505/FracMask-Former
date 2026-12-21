@@ -5,7 +5,7 @@ import numpy as np
 import torch
 from PIL import Image
 
-from datasets.medical_hsi import FOLDS, MedicalHSI, sample_paths
+from datasets.medical_hsi import DATASETS, MedicalHSI, sample_paths
 from models import build_fracmask_former
 from utils.checkpoints import load_model
 from utils.evaluate import classification_result, data_arguments, evaluation_manifests, segmentation_predictions, write_json
@@ -27,7 +27,7 @@ def pseudo_rgb(image):
 @torch.inference_mode()
 def main():
     parser = argparse.ArgumentParser(description="Run FracMask-Former on selected held-out patches")
-    parser.add_argument("--dataset", choices=FOLDS, required=True)
+    parser.add_argument("--dataset", choices=DATASETS, required=True)
     data_arguments(parser, allow_test_only=True)
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--sample", nargs="+", required=True)
