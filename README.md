@@ -2,7 +2,7 @@
 
 FracMask-Former is a two-stage framework for medical hyperspectral segmentation and classification. Self-supervised pretraining uses Spectrally Consistent Rotating Sector Masking (SCRSM) in the fractional domain. The Fractional Spectral-Spatial Encoder (FSSE) uses Multi-domain Feature Extraction Blocks (MFEBs) and is trained with original-domain, fractional-domain, and edge reconstruction losses.
 
-Fine-tuning transfers the FSSE and adds Fractional-domain Representation Enhancement Blocks (FREBs) with Learnable-order Multi-head Fractional Self-Attention (LMFSA). The MHCS segmentation decoder uses a Skip Refinement Block (SRB) on each of its three skip connections. The MHCC model predicts an image-level class.
+Fine-tuning transfers the FSSE and adds Fractional-domain Representation Enhancement Blocks (FREBs) with Learnable-order Multi-head Fractional Self-Attention (LMFSA). The MHCC model predicts an image-level class. The MHCS segmentation decoder uses a Skip Refinement Block (SRB) with efficient channel attention on each of its three skip connections. [ECA-Net](https://openaccess.thecvf.com/content_CVPR_2020/html/Wang_ECA-Net_Efficient_Channel_Attention_for_Deep_Convolutional_Neural_Networks_CVPR_2020_paper.html)
 
 ![FracMask-Former architecture](assets/FracMask_Former.png)
 
@@ -50,14 +50,12 @@ The MHCS crop command accepts an aligned `1024 × 1280 × 60` MAT or ENVI HDR cu
 
 ## Pretrained Models
 
-Cloud-storage links will be added once the checkpoints are available.
-
-| Dataset | File | Local path | Download |
+| Dataset | Checkpoint | Download | Access Code |
 | --- | --- | --- | --- |
-| MHCS | `MHCS_pretrained.pth` | `weights/MHCS_pretrained.pth` | Pending |
-| MHCC | `MHCC_pretrained.pth` | `weights/MHCC_pretrained.pth` | Pending |
+| MHCS | `MHCS_pretrained.pth` | [Baidu Netdisk](https://pan.baidu.com/s/1kGg8_wbKAyYz1dPlQMQYEw?pwd=vvwx) | `vvwx` |
+| MHCC | `MHCC_pretrained.pth` | [Baidu Netdisk](https://pan.baidu.com/s/1y224AzeH0EJDZJouE61fxA?pwd=y4y9) | `y4y9` |
 
-Place each file at the listed path and pass that path to the matching fine-tuning script with `--pretrained`. Each checkpoint contains the self-supervised FSSE and reconstruction decoder. Fine-tuning transfers the FSSE and trains the downstream modules.
+Place the downloaded checkpoints in the repository's `weights/` directory and pass the matching path to the fine-tuning script with `--pretrained`. Each checkpoint contains the self-supervised FSSE and reconstruction decoder. Fine-tuning transfers the FSSE and trains the downstream modules.
 
 ## Self-supervised pretraining
 
@@ -135,11 +133,9 @@ python -m demos.predict --dataset MHCC --root "$D/data" \
 
 The prediction directory contains the reference classes, predictions, and class probabilities in `results.json`.
 
-## Source and citation
+## Citation
 
-The implementation includes adapted TransUNet components. SRB uses efficient channel attention. [TransUNet](https://github.com/Beckschen/TransUNet) · [Apache 2.0 notice](licenses/TransUNet-Apache-2.0.txt) · [ECA-Net](https://openaccess.thecvf.com/content_CVPR_2020/html/Wang_ECA-Net_Efficient_Channel_Attention_for_Deep_Convolutional_Neural_Networks_CVPR_2020_paper.html)
-
-Please cite Yunfei Zhou, Huan Liu, Wei Li, Geng Qin, Qingli Li, and Qian Du, *Fractional-Domain Masked Representation Learning for Medical Hyperspectral Imaging*. [FracMask-Former repository](https://github.com/YunfeiZhou505/FracMask-Former)
+Please cite Yunfei Zhou, Huan Liu, Wei Li, Geng Qin, Qingli Li, and Qian Du, *Fractional-Domain Masked Representation Learning for Medical Hyperspectral Imaging*. [FracMask-Former repository](https://github.com/zhouyunfei505/FracMask-Former)
 
 ## License
 
