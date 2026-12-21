@@ -2,7 +2,7 @@
 
 FracMask-Former is a two-stage framework for medical hyperspectral segmentation and classification. Self-supervised pretraining uses Spectrally Consistent Rotating Sector Masking (SCRSM) in the fractional domain. The Fractional Spectral-Spatial Encoder (FSSE) uses Multi-domain Feature Extraction Blocks (MFEBs) and is trained with original-domain, fractional-domain, and edge reconstruction losses.
 
-Fine-tuning transfers the FSSE and adds Fractional-domain Representation Enhancement Blocks (FREBs) with Learnable-order Multi-head Fractional Self-Attention (LMFSA). The MHCC model predicts an image-level class. The MHCS segmentation decoder uses a Skip Refinement Block (SRB) with efficient channel attention on each of its three skip connections. [ECA-Net](https://openaccess.thecvf.com/content_CVPR_2020/html/Wang_ECA-Net_Efficient_Channel_Attention_for_Deep_Convolutional_Neural_Networks_CVPR_2020_paper.html)
+Fine-tuning transfers the FSSE and adds Fractional-domain Representation Enhancement Blocks (FREBs) with Learnable-order Multi-head Fractional Self-Attention (LMFSA). The MHCC model predicts an image-level class. The MHCS segmentation decoder uses a Skip Refinement Block (SRB) with efficient channel attention on each of its three skip connections.
 
 ![FracMask-Former architecture](assets/FracMask_Former.png)
 
