@@ -1,0 +1,22 @@
+{
+  "MHCS": {
+    "batch_size": 32,
+    "workers": 32,
+    "seed": 42,
+    "lr_power": 0.9,
+    "warmup_epochs": 20,
+    "momentum": 0.99,
+    "pretraining": {"epochs": 500, "lr": 0.001, "weight_decay": 0.005},
+    "supervised": {"epochs": 200, "lr": 0.001, "weight_decay": 0.0005, "eval_from_epoch": 11}
+  },
+  "MHCC": {
+    "batch_size": 16,
+    "workers": 32,
+    "seed": 42,
+    "lr_power": 0.9,
+    "warmup_epochs": 20,
+    "momentum": 0.99,
+    "pretraining": {"epochs": 500, "lr": 0.005, "weight_decay": 0.0005},
+    "supervised": {"epochs": 300, "lr": 0.001, "weight_decay": 0.0005}
+  }
+}

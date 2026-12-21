@@ -1,0 +1,10 @@
+FracMask-Former
+
+This distribution includes components adapted from TransUNet by Jieneng Chen
+and co-authors. See https://github.com/Beckschen/TransUNet and
+licenses/TransUNet-Apache-2.0.txt for the upstream source and license.
+
+The TransUNet model, encoder, and configuration components were modified in
+models/fracmask_former/model.py, models/fracmask_former/fsse.py, and
+models/fracmask_former/config.py for hyperspectral inputs, fractional-domain
+features, and downstream segmentation and classification.
