@@ -10,6 +10,57 @@ Fine-tuning transfers the FSSE and adds Fractional-domain Representation Enhance
 
 Use Python 3.10. Install the PyTorch build for your CPU or CUDA environment and run `python -m pip install -r requirements.txt` from the repository root. The CUDA workflow was verified with PyTorch 2.9.0 and CUDA 13.0. [PyTorch installation guide](https://pytorch.org/get-started/locally/)
 
+## Quick Start
+
+Download [Sample_Data.zip](https://github.com/zhouyunfei505/FracMask-Former/releases/download/v1.0.0/Sample_Data.zip) and unpack it from the repository root. The archive contains two real patches per task. The examples demonstrate the workflow for functional testing. See the archive's attribution file for the [data source](https://www.kaggle.com/datasets/ethelzq/multidimensional-choledoch-database) and [CC BY-SA 4.0 terms](https://creativecommons.org/licenses/by-sa/4.0/).
+
+```bash
+mkdir -p data
+unzip Sample_Data.zip -d data
+SAMPLES=./data/Sample_Data
+```
+
+For fine-tuning, place the files from [Pretrained Models](#pretrained-models) in `weights/`. To use your own pretraining run, pass its `pretrain/last.pth` to `--pretrained`. Use a **fine-tuned** checkpoint for testing and prediction.
+
+### MHCS segmentation
+
+The training and test lists each contain a different patch. Prediction saves the segmentation mask, reference mask, pseudo-RGB preview, and a JSON summary.
+
+```bash
+S=outputs/quickstart/mhcs
+python pretrain.py --dataset MHCS --root "$SAMPLES/MHCS" --sample-data \
+  --output "$S/pretrain" --epochs 1 --batch-size 1 --workers 0 --warmup-epochs 1
+python train_segmentation.py --root "$SAMPLES/MHCS" --sample-data \
+  --pretrained weights/MHCS_pretrained.pth --output "$S/finetune" \
+  --epochs 2 --batch-size 1 --workers 0 --warmup-epochs 1
+python test_segmentation.py --root "$SAMPLES/MHCS" --sample-data \
+  --checkpoint "$S/finetune/last.pth" --batch-size 1 --workers 0
+python -m demos.predict --dataset MHCS --root "$SAMPLES/MHCS" --sample-data \
+  --checkpoint "$S/finetune/last.pth" --output "$S/predictions"
+```
+
+### MHCC classification
+
+The archive has one patch per class. The training demo uses both patches. The evaluation and prediction examples use the separate `inference.txt` list. Set `MHCC_CHECKPOINT` to an existing fine-tuned checkpoint if you have one. The fallback reuses the two training patches to check that the pipeline runs. Prediction writes class IDs, probabilities, and pseudo-RGB previews.
+
+```bash
+C=outputs/quickstart/mhcc
+python pretrain.py --dataset MHCC --root "$SAMPLES/MHCC" --sample-data \
+  --output "$C/pretrain" --epochs 1 --batch-size 1 --workers 0 --warmup-epochs 1
+python train_classification.py --root "$SAMPLES/MHCC" --sample-data \
+  --pretrained weights/MHCC_pretrained.pth --output "$C/finetune" \
+  --epochs 1 --batch-size 1 --workers 0 --warmup-epochs 1
+MHCC_CHECKPOINT=${MHCC_CHECKPOINT:-"$C/finetune/last.pth"}
+python test_classification.py --root "$SAMPLES/MHCC" --sample-data --test-only \
+  --test-manifest "$SAMPLES/MHCC/inference.txt" --checkpoint "$MHCC_CHECKPOINT" \
+  --batch-size 1 --workers 0
+python -m demos.predict --dataset MHCC --root "$SAMPLES/MHCC" --sample-data --test-only \
+  --test-manifest "$SAMPLES/MHCC/inference.txt" --checkpoint "$MHCC_CHECKPOINT" \
+  --output "$C/predictions"
+```
+
+Use the full datasets and the experiment settings below to evaluate the methods in the paper.
+
 ## Datasets
 
 The paper evaluates six datasets. This repository implements data loading, training, and evaluation for MHCS and MHCC. The tables link to the original collections and publications.

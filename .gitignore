@@ -33,6 +33,7 @@ secrets.json
 
 # Private experiment material
 data/
+Sample_Data/
 runs/
 outputs/
 results/

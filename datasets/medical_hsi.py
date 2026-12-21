@@ -1,4 +1,6 @@
+import csv
 import random
+import re
 from collections import Counter
 from pathlib import Path, PurePosixPath
 
@@ -12,18 +14,24 @@ from torch.utils.data import DataLoader, Dataset
 DATASETS = ("MHCS", "MHCC")
 CLASS_NAMES = ("non-tumor", "tumor")
 CLASS_FOLDERS = {"N_256": 0, "P_256": 1}
+CLASS_IDS = (0, 1)
 
 
-def manifest_path(root, split):
-    return Path(root) / f"fold_{split}.txt"
+def manifest_path(root, split, *, sample_data=False):
+    filename = f"{split}.txt" if sample_data else f"fold_{split}.txt"
+    return Path(root) / filename
 
 
-def manifest(root, dataset, split, file=None):
-    path = Path(file) if file is not None else manifest_path(root, split)
+def manifest(root, dataset, split, file=None, *, sample_data=False):
+    path = Path(file) if file is not None else manifest_path(root, split, sample_data=sample_data)
     samples = [line.strip() for line in path.read_text().splitlines() if line.strip()]
     if not samples:
         raise ValueError(f"Empty manifest: {path}")
     for name in samples:
+        if sample_data:
+            if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
+                raise ValueError(f"Expected a sample ID in {path}")
+            continue
         parts = PurePosixPath(name).parts
         if "\\" in name or ".." in parts or "." in parts or name != "/".join(parts):
             raise ValueError(f"Invalid sample ID in {path}")
@@ -44,10 +52,28 @@ def audit_splits(train, test):
     }
 
 
-def sample_paths(root, dataset, name):
+def sample_paths(root, dataset, name, *, sample_data=False):
+    if sample_data:
+        root = Path(root)
+        mask = root / "masks" / f"{name}.png" if dataset == "MHCS" else None
+        return root / "images" / f"{name}.mat", mask
     if dataset == "MHCS":
         return Path(root) / "image_256" / f"{name}.mat", Path(root) / "label_1" / f"{name}.png"
     return Path(root) / f"{name}.mat", None
+
+
+def read_class_labels(path):
+    labels = {}
+    with path.open(newline="", encoding="utf-8") as stream:
+        rows = csv.DictReader(stream)
+        if rows.fieldnames != ["sample", "class_id"]:
+            raise ValueError(f"Expected sample,class_id columns in {path}")
+        for row in rows:
+            name, label = row["sample"], row["class_id"]
+            if name in labels or label not in {"0", "1"}:
+                raise ValueError(f"Invalid class label row in {path}")
+            labels[name] = int(label)
+    return labels
 
 
 def read_cube(path):
@@ -58,24 +84,31 @@ def read_cube(path):
 
 
 class MedicalHSI(Dataset):
-    def __init__(self, root, dataset, samples, *, augment=False, unlabeled=False):
+    def __init__(self, root, dataset, samples, *, augment=False, unlabeled=False, sample_data=False):
         self.root = Path(root)
         self.dataset = dataset
         self.samples = samples
         self.augment = augment
         self.unlabeled = unlabeled
+        self.sample_data = sample_data
+        self.class_labels = CLASS_FOLDERS
+        if sample_data and dataset == "MHCC" and not unlabeled:
+            labels_path = self.root / "labels.csv"
+            self.class_labels = read_class_labels(labels_path)
+            if set(samples) - self.class_labels.keys():
+                raise ValueError(f"Missing class labels in {labels_path}")
 
     def __len__(self):
         return len(self.samples)
 
     def __getitem__(self, index):
         name = self.samples[index]
-        image_path, label_path = sample_paths(self.root, self.dataset, name)
+        image_path, label_path = sample_paths(self.root, self.dataset, name, sample_data=self.sample_data)
         image = read_cube(image_path)
         label = None
         if not self.unlabeled:
             if label_path is None:
-                label = CLASS_FOLDERS[name.split("/")[0]]
+                label = self.class_labels[name.split("/")[0]]
             else:
                 with Image.open(label_path) as mask:
                     label = np.asarray(mask, dtype=np.int64)

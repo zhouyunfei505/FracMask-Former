@@ -8,7 +8,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from datasets.medical_hsi import CLASS_NAMES, MedicalHSI, audit_splits, loader, manifest
+from datasets.medical_hsi import CLASS_IDS, CLASS_NAMES, MedicalHSI, audit_splits, loader, manifest
 from models import build_fracmask_former
 from utils.checkpoints import load_model
 from utils.metrics import SegmentationMetrics, classification_metrics, segmentation_metrics
@@ -34,16 +34,17 @@ def segmentation_predictions(logits, shape):
     return F.interpolate(logits, size=shape, mode="bilinear", align_corners=True).argmax(1)
 
 
-def classification_result(probability, target, name):
+def classification_result(probability, target, name, *, sample_data=False):
     prediction = int(probability.argmax())
+    classes = CLASS_IDS if sample_data else CLASS_NAMES
     return {
-        "sample": name, "target": CLASS_NAMES[target], "prediction": CLASS_NAMES[prediction],
-        "probabilities": dict(zip(CLASS_NAMES, map(float, probability))),
+        "sample": name, "target": classes[target], "prediction": classes[prediction],
+        "probabilities": dict(zip(classes, map(float, probability))),
     }
 
 
 @torch.inference_mode()
-def evaluate(model, dataset, batches, device, per_sample=False):
+def evaluate(model, dataset, batches, device, per_sample=False, *, sample_data=False):
     model.eval()
     if dataset == "MHCS":
         meter = SegmentationMetrics()
@@ -63,7 +64,10 @@ def evaluate(model, dataset, batches, device, per_sample=False):
             probabilities.append(probability)
             targets.append(labels.numpy())
             if per_sample:
-                rows.extend(classification_result(p, int(y), name) for p, y, name in zip(probability, labels, names))
+                rows.extend(
+                    classification_result(p, int(y), name, sample_data=sample_data)
+                    for p, y, name in zip(probability, labels, names)
+                )
     if not len(batches):
         raise ValueError("No test batches. Reduce batch size or use full-manifest testing.")
     if dataset == "MHCS":
@@ -73,6 +77,7 @@ def evaluate(model, dataset, batches, device, per_sample=False):
 
 def data_arguments(parser, *, allow_test_only=False):
     parser.add_argument("--root", type=Path, required=True)
+    parser.add_argument("--sample-data", action="store_true", help="Use the real example data layout")
     train_source = parser.add_mutually_exclusive_group() if allow_test_only else parser
     train_source.add_argument("--train-manifest", type=Path)
     if allow_test_only:
@@ -82,8 +87,10 @@ def data_arguments(parser, *, allow_test_only=False):
 
 
 def evaluation_manifests(args, dataset):
-    train = [] if args.test_only else manifest(args.root, dataset, "train", args.train_manifest)
-    test = manifest(args.root, dataset, "test", args.test_manifest)
+    train = [] if args.test_only else manifest(
+        args.root, dataset, "train", args.train_manifest, sample_data=args.sample_data,
+    )
+    test = manifest(args.root, dataset, "test", args.test_manifest, sample_data=args.sample_data)
     return train, test
 
 
@@ -105,10 +112,12 @@ def test_main(dataset):
     model = build_fracmask_former(dataset)
     load_model(model, args.checkpoint)
     model.to(device)
-    data = MedicalHSI(args.root, dataset, test, augment=args.legacy_test_loader)
+    data = MedicalHSI(args.root, dataset, test, augment=args.legacy_test_loader, sample_data=args.sample_data)
     batches = loader(data, args.batch_size, args.workers, device,
                      shuffle=args.legacy_test_loader, drop_last=args.legacy_test_loader and dataset == "MHCS")
-    totals, rows = evaluate(model, dataset, batches, device, per_sample=args.per_sample is not None)
+    totals, rows = evaluate(
+        model, dataset, batches, device, per_sample=args.per_sample is not None, sample_data=args.sample_data,
+    )
     print(json.dumps(json_ready({"split": audit_splits(train, test), "metrics": totals}), indent=2))
     if args.per_sample is not None:
         write_json(args.per_sample, rows)

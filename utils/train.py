@@ -9,7 +9,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from datasets.medical_hsi import DATASETS, MedicalHSI, audit_splits, loader, manifest
+from datasets.medical_hsi import DATASETS, MedicalHSI, audit_splits, loader, manifest, manifest_path
 from models import build_fracmask_former
 from utils.checkpoints import load_model, transfer_fsse
 from utils.evaluate import data_arguments, evaluate, json_ready
@@ -103,8 +103,15 @@ def train_main(dataset=None):
             or settings["warmup_epochs"] < 0 or settings["lr"] <= 0 or settings["weight_decay"] < 0):
         parser.error("Invalid training settings")
 
-    train = manifest(args.root, dataset, "train", args.train_manifest)
-    test = manifest(args.root, dataset, "test", args.test_manifest)
+    train = manifest(args.root, dataset, "train", args.train_manifest, sample_data=args.sample_data)
+    test = []
+    test_path = args.test_manifest
+    if test_path is None:
+        test_path = manifest_path(args.root, "test", sample_data=args.sample_data)
+    if test_path.is_file() or args.test_manifest is not None or not args.sample_data:
+        test = manifest(args.root, dataset, "test", test_path, sample_data=args.sample_data)
+    if not pretraining and args.legacy_test_eval and not test:
+        parser.error("--legacy-test-eval requires a test manifest")
     split = audit_splits(train, test)
     print(json.dumps({"split": split, "settings": settings}), flush=True)
     if pretraining and split["shared_ids"]:
@@ -128,7 +135,9 @@ def train_main(dataset=None):
     torch.manual_seed(seed)
     device = torch.device(args.device)
     torch.backends.cudnn.benchmark = pretraining and device.type == "cuda"
-    data = MedicalHSI(args.root, dataset, train, augment=not args.dry_run, unlabeled=pretraining)
+    data = MedicalHSI(
+        args.root, dataset, train, augment=not args.dry_run, unlabeled=pretraining, sample_data=args.sample_data,
+    )
     batches = loader(data, 1 if args.dry_run else batch_size, 0 if args.dry_run else workers, device,
                      shuffle=not args.dry_run, drop_last=dataset == "MHCS" and not args.dry_run)
     if not len(batches):
@@ -138,10 +147,12 @@ def train_main(dataset=None):
     if not pretraining and (args.validation_manifest or args.legacy_test_eval):
         names = test
         if args.validation_manifest:
-            names = manifest(args.root, dataset, "validation", args.validation_manifest)
+            names = manifest(args.root, dataset, "validation", args.validation_manifest, sample_data=args.sample_data)
             if set(names) & (set(train) | set(test)):
                 parser.error("The validation manifest shares patch IDs with training or test")
-        validation_data = MedicalHSI(args.root, dataset, names, augment=args.legacy_test_eval)
+        validation_data = MedicalHSI(
+            args.root, dataset, names, augment=args.legacy_test_eval, sample_data=args.sample_data,
+        )
         validation = loader(validation_data, batch_size, workers, device, shuffle=args.legacy_test_eval,
                             drop_last=args.legacy_test_eval and dataset == "MHCS")
 

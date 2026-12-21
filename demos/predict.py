@@ -30,24 +30,26 @@ def main():
     parser.add_argument("--dataset", choices=DATASETS, required=True)
     data_arguments(parser, allow_test_only=True)
     parser.add_argument("--checkpoint", type=Path, required=True)
-    parser.add_argument("--sample", nargs="+", required=True)
+    parser.add_argument("--sample", nargs="+", help="Sample IDs to predict, defaults to the test manifest")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    train, test = map(set, evaluation_manifests(args, args.dataset))
-    for sample in args.sample:
-        if sample in train or sample not in test:
+    train, test = evaluation_manifests(args, args.dataset)
+    samples = args.sample if args.sample is not None else test
+    train_ids, test_ids = set(train), set(test)
+    for sample in samples:
+        if sample in train_ids or sample not in test_ids:
             parser.error(f"Expected a test-only sample ID, got {sample}")
 
     device = torch.device(args.device)
     model = build_fracmask_former(args.dataset)
     load_model(model, args.checkpoint)
     model.to(device).eval()
-    data = MedicalHSI(args.root, args.dataset, args.sample)
+    data = MedicalHSI(args.root, args.dataset, samples, sample_data=args.sample_data)
     results = []
     args.output.mkdir(parents=True, exist_ok=True)
     for image, label, name in data:
         logits = model(image.unsqueeze(0).to(device))
-        image_path, label_path = sample_paths(args.root, args.dataset, name)
+        image_path, label_path = sample_paths(args.root, args.dataset, name, sample_data=args.sample_data)
         if args.dataset == "MHCS":
             prediction = segmentation_predictions(logits, label.shape)[0].cpu().numpy()
             output = args.output / name
@@ -61,7 +63,11 @@ def main():
                 **segmentation_metrics(prediction, label),
             })
         else:
-            result = classification_result(logits.softmax(1)[0].cpu().numpy(), label, name)
+            result = classification_result(logits.softmax(1)[0].cpu().numpy(), label, name, sample_data=args.sample_data)
+            if args.sample_data:
+                preview = args.output / f"{name}_pseudo_rgb.png"
+                pseudo_rgb(image).save(preview)
+                result["preview"] = str(preview.resolve())
             results.append({**result, "image": str(image_path.resolve())})
     result_path = args.output / "results.json"
     write_json(result_path, results)
